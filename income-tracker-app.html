@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Finance Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Remix Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #334155;
+        }
+        .transition-all { transition-property: all; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 300ms; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .input-minimal {
+            background-color: #f1f5f9;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+        .input-minimal:focus {
+            background-color: #ffffff;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+            outline: none;
+        }
+
+        /* Toggle Switch */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #4f46e5;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #4f46e5;
+        }
+
+        /* Modal Backdrop */
+        .modal-backdrop {
+            background-color: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+        }
+
+        /* Dragging visual cue */
+        .dragging {
+            opacity: 0.5;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app" class="min-h-screen py-10 px-4 sm:px-6 lg:px-8 flex justify-center relative pb-24 md:pb-10">
+        <div class="w-full max-w-7xl space-y-8">
+            
+            <!-- Header -->
+            <header class="flex flex-col items-center space-y-2">
+                <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 mb-2">
+                    <i class="ri-wallet-3-fill text-4xl text-indigo-600"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-slate-800 tracking-tight">ဘဏ္ဍာရေး မှတ်တမ်း</h1>
+                <p class="text-slate-500 text-sm">ဝင်ငွေနှင့် ကုန်ကျစရိတ်များကို စနစ်တကျ စီမံခန့်ခွဲပါ</p>
+                
+                <div class="flex flex-col items-center space-y-3">
+                    <p id="auth-status" class="text-xs text-slate-400"></p>
+
+                    <!-- Shared Mode Toggle -->
+                    <div class="bg-slate-200 p-1 rounded-xl inline-flex shadow-inner">
+                        <button id="mode-private" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-white text-slate-800 shadow-sm flex items-center gap-1" onclick="window.toggleSharedMode(false)">
+                            <i class="ri-lock-line text-sm"></i> <span class="hidden sm:inline">ကိုယ်ပိုင်</span> မှတ်တမ်း
+                        </button>
+                        <button id="mode-shared" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-500 hover:text-slate-700 flex items-center gap-1" onclick="window.toggleSharedMode(true)">
+                            <i class="ri-group-line text-sm"></i> <span class="hidden sm:inline">မျှဝေထားသော</span> မှတ်တမ်း
+                        </button>
+                    </div>
+
+                    <div id="user-id-display" class="hidden flex items-center gap-2 bg-white px-3 py-1 rounded-full border border-slate-200 shadow-sm">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span>
+                        <p class="text-xs text-slate-500 font-mono">ID: <span id="user-id">...</span></p>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Loading -->
+            <div id="loading" class="flex flex-col items-center justify-center p-12 space-y-4">
+                <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
+                <p class="text-slate-500 animate-pulse">ချိတ်ဆက်နေပါသည်...</p>
+            </div>
+            
+            <div id="main-content" class="space-y-8 hidden">
+                
+                <!-- Tabs (Desktop) -->
+                <div class="hidden md:flex justify-center overflow-x-auto py-2">
+                    <div class="bg-slate-200 p-1 rounded-xl inline-flex shadow-inner whitespace-nowrap">
+                        <button id="tab-transactions" data-tab="transactions" class="px-6 py-2.5 rounded-lg text-sm font-medium transition-all bg-white text-indigo-600 shadow-sm" onclick="switchTab('transactions')">
+                            <i class="ri-add-circle-line mr-1 align-middle"></i> စာရင်းသွင်း
+                        </button>
+                        <!-- FIXED: Re-added missing desktop tab buttons -->
+                        <button id="tab-history" data-tab="history" class="px-6 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-500 hover:text-slate-700" onclick="switchTab('history')">
+                            <i class="ri-file-list-3-line mr-1 align-middle"></i> မှတ်တမ်းဟောင်းများ
+                        </button>
+                        <button id="tab-wallets" data-tab="wallets" class="px-6 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-500 hover:text-slate-700" onclick="switchTab('wallets')">
+                            <i class="ri-bank-card-line mr-1 align-middle"></i> ငွေစုဗူးများ
+                        </button>
+                        <button id="tab-settings" data-tab="settings" class="px-6 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-500 hover:text-slate-700" onclick="switchTab('settings')">
+                            <i class="ri-settings-4-line mr-1 align-middle"></i> စီမံခန့်ခွဲရန်
+                        </button>
+                        <button id="tab-reports" data-tab="reports" class="px-6 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-500 hover:text-slate-700" onclick="switchTab('reports')">
+                            <i class="ri-pie-chart-line mr-1 align-middle"></i> အစီရင်ခံစာ
+                        </button>
+                    </div>
+                </div>
+
+                <!-- VIEW 1: NEW TRANSACTION ENTRY -->
+                <div id="view-transactions" class="space-y-8 animate-fade-in">
+                    
+                    <!-- Summary Cards -->
+                    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between group hover:border-green-200 transition-all">
+                            <div>
+                                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">စုစုပေါင်း ဝင်ငွေ</p>
+                                <p id="total-income" class="text-2xl font-bold text-slate-800 group-hover:text-green-600 transition-colors">0.00</p>
+                            </div>
+                            <div class="bg-green-50 p-3 rounded-full text-green-600">
+                                <i class="ri-arrow-up-circle-line text-xl"></i>
+                            </div>
+                        </div>
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between group hover:border-red-200 transition-all">
+                            <div>
+                                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">စုစုပေါင်း ပေးချေမှု</p>
+                                <p id="total-expense" class="text-2xl font-bold text-slate-800 group-hover:text-red-600 transition-colors">0.00</p>
+                            </div>
+                            <div class="bg-red-50 p-3 rounded-full text-red-600">
+                                <i class="ri-arrow-down-circle-line text-xl"></i>
+                            </div>
+                        </div>
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between group hover:border-blue-200 transition-all">
+                            <div>
+                                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">လက်ကျန်ငွေ</p>
+                                <p id="net-balance" class="text-2xl font-bold text-blue-600">0.00</p>
+                            </div>
+                            <div class="bg-blue-50 p-3 rounded-full text-blue-600">
+                                <i class="ri-wallet-line text-xl"></i>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Input Form -->
+                    <div class="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-100 relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-lg font-bold text-slate-700"><i class="ri-add-circle-line mr-2 text-indigo-500"></i>မှတ်တမ်းသစ်</h2>
+                            <button id="resetFormBtn" type="button" class="text-xs text-slate-400 hover:text-indigo-500">Reset Form</button>
+                        </div>
+                        
+                        <form id="transaction-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">အသုံးပြုသူ</label>
+                                <div class="relative">
+                                    <select id="user-select" required class="input-minimal w-full rounded-xl p-3 text-sm appearance-none cursor-pointer">
+                                        <!-- JS Filled -->
+                                    </select>
+                                    <div class="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-slate-400"><i class="ri-arrow-down-s-line"></i></div>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">ငွေစုဗူး</label>
+                                <div class="relative">
+                                    <select id="form-wallet-select" required class="input-minimal w-full rounded-xl p-3 text-sm appearance-none cursor-pointer">
+                                        <option value="" disabled selected>ငွေစုဗူး ရွေးပါ...</option>
+                                        <!-- JS Filled -->
+                                    </select>
+                                    <div class="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-slate-400"><i class="ri-arrow-down-s-line"></i></div>
+                                </div>
+                                <div id="wallet-balance-hint" class="mt-1 text-xs text-right font-medium text-slate-400 h-4"></div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">ရက်စွဲ</label>
+                                <input type="date" id="date" required class="input-minimal w-full rounded-xl p-3 text-sm text-slate-700">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">အမျိုးအစား</label>
+                                <div class="relative">
+                                    <select id="type" required class="input-minimal w-full rounded-xl p-3 text-sm appearance-none cursor-pointer">
+                                        <option value="Income">ဝင်ငွေ (Income)</option>
+                                        <option value="Payment">ပေးချေမှု (Expense)</option>
+                                    </select>
+                                    <div class="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-slate-400"><i class="ri-arrow-down-s-line"></i></div>
+                                </div>
+                            </div>
+                            <div class="sm:col-span-2 lg:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">ဖော်ပြချက် (Description)</label>
+                                <div class="relative w-full">
+                                    <select id="description-select" class="input-minimal w-full rounded-xl p-3 text-sm appearance-none cursor-pointer">
+                                        <!-- JS Filled -->
+                                    </select>
+                                    <div class="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-slate-400"><i class="ri-arrow-down-s-line"></i></div>
+                                </div>
+                            </div>
+                            <div class="sm:col-span-1">
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">ပမာဏ (THB)</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-bold">฿</span>
+                                    <input type="number" id="amount" step="any" required min="0.01" placeholder="0.00" class="input-minimal w-full rounded-xl p-3 pl-8 text-sm font-mono font-medium">
+                                </div>
+                            </div>
+                            <div class="sm:col-span-2 lg:col-span-3 pt-2">
+                                <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-medium py-3.5 px-4 rounded-xl shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2">
+                                    <i class="ri-save-line"></i> သိမ်းဆည်းမည်
+                                </button>
+                            </div>
+                        </form>
+                        
+                        <div id="message-box" class="mt-4 hidden rounded-lg p-3 text-sm text-center font-medium transition-all"></div>
+                    </div>
+                </div>
+
+                <!-- VIEW 2: HISTORY (NEW) -->
+                <div id="view-history" class="space-y-8 hidden animate-fade-in">
+                    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+                        
+                        <!-- Toolbar with Search & Filters -->
+                        <div class="flex flex-col sm:flex-row flex-wrap justify-between items-center p-6 border-b border-slate-100 bg-slate-50/50 gap-4">
+                            <h2 class="text-lg font-bold text-slate-700 flex items-center gap-2">
+                                <i class="ri-history-line text-indigo-500"></i> မှတ်တမ်းများ
+                            </h2>
+                            
+                            <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                                <!-- Smart Search Box -->
+                                <div class="relative group flex-1" style="min-width: 200px;">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <i class="ri-search-line text-slate-400 group-focus-within:text-indigo-500 transition-colors"></i>
+                                    </div>
+                                    <input type="text" id="search-input" placeholder="Search..." class="block w-full pl-10 pr-3 py-2 border border-slate-200 rounded-xl leading-5 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-shadow shadow-sm">
+                                </div>
+                                <!-- Filter Type -->
+                                <select id="filter-type" class="input-minimal rounded-xl p-2 text-sm appearance-none cursor-pointer border border-slate-200 shadow-sm">
+                                    <option value="all">အမျိုးအစားအားလုံး</option>
+                                    <option value="Income">ဝင်ငွေ (Income)</option>
+                                    <option value="Payment">ပေးချေမှု (Expense)</option>
+                                </select>
+                                <!-- Filter User -->
+                                <select id="filter-user" class="input-minimal rounded-xl p-2 text-sm appearance-none cursor-pointer border border-slate-200 shadow-sm">
+                                    <option value="all">အသုံးပြုသူအားလုံး</option>
+                                    <!-- JS Filled -->
+                                </select>
+                                <!-- NEW: Select Button -->
+                                <button id="select-mode-btn" class="text-blue-600 hover:text-blue-700 text-sm font-medium flex items-center gap-1 bg-blue-50 px-3 py-2 rounded-lg border border-blue-100 transition-colors hover:bg-blue-100">
+                                    <i class="ri-check-double-line"></i> <span class="hidden sm:inline">ရွေးရန်</span>
+                                </button>
+                                <!-- Re-added Import/Export Buttons -->
+                                <input type="file" id="importFile" accept=".csv" class="hidden">
+                                <button id="importButton" class="text-indigo-600 hover:text-indigo-700 text-sm font-medium flex items-center gap-1 bg-indigo-50 px-3 py-2 rounded-lg border border-indigo-100 transition-colors hover:bg-indigo-100">
+                                    <i class="ri-upload-cloud-2-line"></i> <span class="hidden sm:inline">Import</span>
+                                </button>
+                                <button id="exportButton" class="text-teal-600 hover:text-teal-700 text-sm font-medium flex items-center gap-1 bg-teal-50 px-3 py-2 rounded-lg border border-teal-100 transition-colors">
+                                    <i class="ri-file-excel-2-line"></i> <span class="hidden sm:inline">Export</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Data List (Cards) -->
+                        <div id="transaction-list-cards" class="p-4 sm:p-6 grid grid-cols-1 gap-4">
+                            <!-- JS Rendered Cards -->
+                        </div>
+                        
+                        <div id="no-records" class="hidden p-12 text-center">
+                            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-50 mb-4">
+                                <i class="ri-file-search-line text-slate-300 text-3xl"></i>
+                            </div>
+                            <p class="text-slate-500 font-medium">မှတ်တမ်းများ မရှိသေးပါ</p>
+                            <p class="text-slate-400 text-xs mt-1">ရှာဖွေမှုရလဒ် သို့မဟုတ် ဒေတာမရှိသေးပါ။</p>
+                        </div>
+                    </div>
+                    
+                    <!-- NEW: Bulk Delete Bar -->
+                    <div id="bulk-delete-bar" class="hidden fixed bottom-20 md:bottom-4 left-1/2 -translate-x-1/2 z-40 w-11/12 max-w-md bg-slate-800 text-white p-3 rounded-xl shadow-lg flex justify-between items-center transition-all duration-300 ease-out transform" style="animation: slide-up 0.3s ease-out;">
+                        <span class="text-sm font-medium">ရွေးချယ်ထားသည်: <span id="selected-count">0</span></span>
+                        <div class="flex gap-2">
+                            <button id="confirm-bulk-delete" class="bg-red-500 hover:bg-red-600 px-3 py-1.5 rounded-lg text-sm font-medium">ဖျက်မည်</button>
+                            <button id="cancel-bulk-delete" class="bg-slate-600 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-sm">မလုပ်တော့ပါ</button>
+                        </div>
+                    </div>
+                    
+                </div>
+
+                <!-- VIEW 3: WALLETS -->
+                <div id="view-wallets" class="space-y-8 hidden animate-fade-in">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <!-- Left: Wallet List -->
+                        <div class="lg:col-span-2 space-y-6">
+                            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                                <i class="ri-bank-card-2-line text-indigo-600"></i> လက်ရှိ ငွေစုဗူးများ
+                            </h2>
+                            <div id="wallet-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <!-- JS Rendered Cards -->
+                            </div>
+                        </div>
+                        <!-- Right: Add Wallet Form -->
+                        <div>
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 sticky top-6">
+                                <h3 class="text-lg font-bold text-slate-800 mb-4">ငွေစုဗူး အသစ်ထည့်ရန်</h3>
+                                <form id="add-wallet-form" class="space-y-4">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">ငွေစုဗူး အမည်</label>
+                                        <input type="text" id="new-wallet-name" required placeholder="ဥပမာ: KPay, အရေးပေါ်..." class="input-minimal w-full rounded-xl p-3 text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">အမျိုးအစား</label>
+                                        <div class="relative">
+                                            <select id="new-wallet-type" class="input-minimal w-full rounded-xl p-3 text-sm appearance-none">
+                                                <option value="Mobile Banking">Mobile Banking</option>
+                                                <option value="Bank Account">Bank Account</option>
+                                                <option value="Cash">Cash (လက်ငင်း)</option>
+                                                <option value="Other">Other</option>
+                                            </select>
+                                            <div class="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-slate-400"><i class="ri-arrow-down-s-line"></i></div>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-4 rounded-xl transition-colors flex items-center justify-center gap-2">
+                                        <i class="ri-add-line"></i> ငွေစုဗူး တည်ဆောက်မည်
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW 4: SETTINGS (NEW) -->
+                <div id="view-settings" class="space-y-8 hidden animate-fade-in">
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="ri-settings-4-line text-indigo-600"></i> အချက်အလက်များ စီမံခန့်ခွဲရန်</h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        
+                        <!-- 1. Users Manager -->
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                            <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2"><i class="ri-user-settings-line text-indigo-500"></i> အသုံးပြုသူများ</h3>
+                            <ul id="settings-user-list" class="space-y-2 mb-4 max-h-60 overflow-y-auto pr-2">
+                                <!-- JS Filled -->
+                            </ul>
+                            <form id="add-user-form" class="flex gap-2 mt-auto">
+                                <input type="text" id="setting-new-user" required placeholder="အမည်သစ်..." class="input-minimal w-full rounded-lg p-2 text-sm">
+                                <button type="submit" class="bg-slate-800 text-white px-3 rounded-lg text-sm hover:bg-slate-900"><i class="ri-add-line"></i></button>
+                            </form>
+                        </div>
+
+                        <!-- 2. Income Categories -->
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                            <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2"><i class="ri-arrow-up-circle-line text-green-500"></i> ဝင်ငွေ ခေါင်းစဉ်များ</h3>
+                            <ul id="settings-income-list" class="space-y-2 mb-4 max-h-60 overflow-y-auto pr-2">
+                                <!-- JS Filled -->
+                            </ul>
+                            <form id="add-income-cat-form" class="flex gap-2 mt-auto">
+                                <input type="text" id="setting-new-income" required placeholder="ခေါင်းစဉ်သစ်..." class="input-minimal w-full rounded-lg p-2 text-sm">
+                                <button type="submit" class="bg-green-600 text-white px-3 rounded-lg text-sm hover:bg-green-700"><i class="ri-add-line"></i></button>
+                            </form>
+                        </div>
+
+                        <!-- 3. Expense Categories -->
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                            <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2"><i class="ri-arrow-down-circle-line text-red-500"></i> ကုန်ကျစရိတ် ခေါင်းစဉ်များ</h3>
+                            <ul id="settings-expense-list" class="space-y-2 mb-4 max-h-60 overflow-y-auto pr-2">
+                                <!-- JS Filled -->
+                            </ul>
+                            <form id="add-expense-cat-form" class="flex gap-2 mt-auto">
+                                <input type="text" id="setting-new-expense" required placeholder="ခေါင်းစဉ်သစ်..." class="input-minimal w-full rounded-lg p-2 text-sm">
+                                <button type="submit" class="bg-red-600 text-white px-3 rounded-lg text-sm hover:bg-red-700"><i class="ri-add-line"></i></button>
+                            </form>
+                        </div>
+
+                        <!-- 4. Customize Menu -->
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 md:col-span-3">
+                            <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2"><i class="ri-layout-line text-indigo-500"></i> Menu စိတ်ကြိုက်ပြင်ဆင်ရန်</h3>
+                            <p class="text-sm text-slate-500 mb-5">မလိုအပ်သော Menu tabs များကို ဖျောက်ထားပါ။ ('စာရင်းသွင်း' နှင့် 'စီမံခန့်ခွဲရန်' ကို အမြဲတမ်းပြသပါမည်)</p>
+                            <div id="menu-toggle-list" class="flex flex-wrap gap-x-6 gap-y-4">
+                                <!-- JS Filled -->
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- VIEW 5: REPORTS -->
+                <div id="view-reports" class="space-y-8 hidden animate-fade-in">
+                     <div class="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-100">
+                        <div class="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
+                            <h2 class="text-xl font-bold text-slate-800">လစဉ် အကျဉ်းချုပ်</h2>
+                            <div class="flex items-center bg-slate-100 rounded-lg p-1">
+                                <label for="month-filter" class="px-3 text-xs font-bold text-slate-500 uppercase">လရွေးပါ</label>
+                                <input type="month" id="month-filter" class="bg-white border-0 rounded-md py-1.5 px-3 text-sm text-slate-700 shadow-sm focus:ring-0 cursor-pointer">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+                            <div class="p-4 rounded-2xl bg-green-50 border border-green-100 text-center">
+                                <p class="text-xs font-bold text-green-600/70 uppercase mb-1">ဝင်ငွေ</p>
+                                <p id="month-income" class="text-xl font-bold text-green-700">0.00</p>
+                            </div>
+                            <div class="p-4 rounded-2xl bg-red-50 border border-red-100 text-center">
+                                <p class="text-xs font-bold text-red-600/70 uppercase mb-1">ကုန်ကျစရိတ်</p>
+                                <p id="month-expense" class="text-xl font-bold text-red-700">0.00</p>
+                            </div>
+                            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                                <p class="text-xs font-bold text-slate-500/70 uppercase mb-1">လက်ကျန်</p>
+                                <p id="month-net" class="text-xl font-bold text-slate-700">0.00</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+                                <h3 class="text-sm font-bold text-center text-slate-600 mb-4">ဝင်ငွေ ရင်းမြစ်များ (လစဉ်)</h3>
+                                <div class="relative h-64 w-full">
+                                    <canvas id="incomeChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+                                <h3 class="text-sm font-bold text-center text-slate-600 mb-4">ကုန်ကျစရိတ် ခေါင်းစဉ်များ (လစဉ်)</h3>
+                                <div class="relative h-64 w-full">
+                                    <canvas id="expenseChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- New Comparison Charts Grid -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            <!-- Daily Chart -->
+                            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+                                <h3 class="text-sm font-bold text-center text-slate-600 mb-4">ဝင်ငွေ vs ကုန်ကျစရိတ် (နေ့စဉ်)</h3>
+                                <div class="relative h-80 w-full">
+                                    <canvas id="comparisonChart"></canvas>
+                                </div>
+                            </div>
+                            <!-- Monthly Chart -->
+                            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+                                <h3 class="text-sm font-bold text-center text-slate-600 mb-4">ဝင်ငွေ vs ကုန်ကျစရိတ် (လစဉ်)</h3>
+                                <div class="relative h-80 w-full">
+                                    <canvas id="comparisonChartMonthly"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- NEW: Mobile Bottom Navigation Bar -->
+        <div id="mobile-nav" class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] z-50 flex justify-around">
+            <button data-tab="transactions" onclick="switchTab('transactions')" class="mobile-nav-btn flex-1 flex flex-col items-center justify-center p-2 text-indigo-600">
+                <i class="ri-add-circle-line text-2xl"></i>
+                <span class="text-xs font-medium">စာရင်းသွင်း</span>
+            </button>
+            <button data-tab="history" onclick="switchTab('history')" class="mobile-nav-btn flex-1 flex flex-col items-center justify-center p-2 text-slate-500">
+                <i class="ri-file-list-3-line text-2xl"></i>
+                <span class="text-xs font-medium">မှတ်တမ်း</span>
+            </button>
+            <button data-tab="wallets" onclick="switchTab('wallets')" class="mobile-nav-btn flex-1 flex flex-col items-center justify-center p-2 text-slate-500">
+                <i class="ri-bank-card-line text-2xl"></i>
+                <span class="text-xs font-medium">ငွေစုဗူး</span>
+            </button>
+            <button data-tab="reports" onclick="switchTab('reports')" class="mobile-nav-btn flex-1 flex flex-col items-center justify-center p-2 text-slate-500">
+                <i class="ri-pie-chart-line text-2xl"></i>
+                <span class="text-xs font-medium">အစီရင်ခံစာ</span>
+            </button>
+            <button data-tab="settings" onclick="switchTab('settings')" class="mobile-nav-btn flex-1 flex flex-col items-center justify-center p-2 text-slate-500">
+                <i class="ri-settings-4-line text-2xl"></i>
+                <span class="text-xs font-medium">စီမံရန်</span>
+            </button>
+        </div>
+
+
+        <!-- Custom Delete/Edit Confirmation Modal -->
+        <div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4 animate-fade-in">
+            <div class="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full mx-auto transform transition-all scale-100">
+                <div class="text-center mb-5">
+                    <div class="bg-slate-100 text-slate-600 rounded-full p-3 inline-flex mb-3" id="modal-icon-bg">
+                        <i class="ri-question-line text-2xl" id="modal-icon"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800" id="modal-title">အတည်ပြုပါ</h3>
+                    <p class="text-slate-500 text-sm mt-2" id="modal-desc">...</p>
+                    
+                    <!-- Input for Edit Mode -->
+                    <input type="text" id="modal-input" class="hidden w-full mt-4 input-minimal rounded-xl p-3 text-sm border border-slate-200" placeholder="Enter new value...">
+                </div>
+                <div class="flex gap-3">
+                    <button id="cancel-delete" class="flex-1 py-2.5 px-4 bg-slate-100 text-slate-600 font-medium rounded-xl hover:bg-slate-200 transition-colors">မလုပ်တော့ပါ</button>
+                    <button id="confirm-delete" class="flex-1 py-2.5 px-4 bg-slate-800 text-white font-medium rounded-xl hover:bg-slate-900 transition-colors shadow-lg">အတည်ပြုမည်</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CSV Import Options Modal -->
+        <div id="import-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4 animate-fade-in">
+            <div class="bg-white rounded-2xl shadow-2xl p-6 max-w-md w-full mx-auto">
+                <div class="text-center mb-6">
+                    <div class="bg-indigo-100 text-indigo-600 rounded-full p-3 inline-flex mb-3">
+                        <i class="ri-file-upload-line text-2xl"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800">Import Options</h3>
+                    <p class="text-slate-500 text-sm mt-2">CSV ဖိုင်မှ Data များကို မည်သို့သိမ်းဆည်းလိုပါသလဲ?</p>
+                </div>
+                
+                <div class="space-y-3">
+                    <button id="import-append" class="w-full p-4 border-2 border-slate-100 rounded-xl hover:border-indigo-500 hover:bg-indigo-50 transition-all text-left group">
+                        <div class="flex items-center gap-3">
+                            <div class="bg-white p-2 rounded-lg text-indigo-600 shadow-sm group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                                <i class="ri-add-line text-xl"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-slate-700 group-hover:text-indigo-700">ပေါင်းထည့်မည် (Append)</h4>
+                                <p class="text-xs text-slate-500">လက်ရှိ Data များမပျက်ဘဲ အသစ်ထပ်ပေါင်းမည်။</p>
+                            </div>
+                        </div>
+                    </button>
+
+                    <button id="import-replace" class="w-full p-4 border-2 border-slate-100 rounded-xl hover:border-red-500 hover:bg-red-50 transition-all text-left group">
+                        <div class="flex items-center gap-3">
+                            <div class="bg-white p-2 rounded-lg text-red-600 shadow-sm group-hover:bg-red-600 group-hover:text-white transition-colors">
+                                <i class="ri-restart-line text-xl"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-slate-700 group-hover:text-red-700">အသစ်အစားထိုးမည် (Replace)</h4>
+                                <p class="text-xs text-slate-500">လက်ရှိ Data အားလုံးဖျက်ပြီး အသစ်ပြန်ထည့်မည်။</p>
+                            </div>
+                        </div>
+                    </button>
+                </div>
+                
+                <div class="mt-4 text-center">
+                    <button id="cancel-import" class="text-sm text-slate-400 hover:text-slate-600">မလုပ်တော့ပါ (Cancel)</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Firebase SDKs & Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, doc, deleteDoc, updateDoc, getDocs, writeBatch, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        // Collections
+        const COL_TRANSACTIONS = 'transactions';
+        const COL_WALLETS = 'wallets';
+        const COL_USERS = 'users';
+        const COL_CATEGORIES = 'categories';
+ 
+        // Vibrant Chart Color Palette
+        const CHART_COLORS = [
+            '#4f46e5', // Indigo 600
+            '#10b981', // Emerald 500
+            '#3b82f6', // Blue 500
+            '#f59e0b', // Amber 500
+            '#ec4899', // Pink 500
+            '#8b5cf6', // Violet 500
+            '#06b6d4', // Cyan 500
+            '#ef4444', // Red 500
+            '#6b7280', // Slate 500
+            '#14b8a6', // Teal 500
+            '#d946ef', // Fuchsia 500
+            '#84cc16'  // Lime 500
+        ];
+
+        let app, db, auth, userId = null;
+        let transactions = [], wallets = [], userList = [], categoryList = [];
+        let isAuthReady = false;
+        let unsubscribers = [];
+        let isSharedMode = false; 
+        let isSelectionMode = false;
+        let selectedTxIds = new Set();
+
+        // Modal States
+        let activeModalAction = null; 
+        let activeModalId = null;
+        let activeModalData = null; 
+        let pendingCsvData = null;
+
+        // UI Refs
+        const views = {
+            transactions: document.getElementById('view-transactions'),
+            history: document.getElementById('view-history'),
+            wallets: document.getElementById('view-wallets'),
+            settings: document.getElementById('view-settings'),
+            reports: document.getElementById('view-reports')
+        };
+        const tabs = {
+            transactions: document.getElementById('tab-transactions'),
+            history: document.getElementById('tab-history'),
+            wallets: document.getElementById('tab-wallets'),
+            settings: document.getElementById('tab-settings'),
+            reports: document.getElementById('tab-reports')
+        };
+        const modeButtons = {
+            private: document.getElementById('mode-private'),
+            shared: document.getElementById('mode-shared')
+        };
+
+        const formatTHB = (num) => '฿' + num.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+        function initFirebase() {
+            if (!firebaseConfig) return document.getElementById('auth-status').textContent = 'Config Error';
+            
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    isAuthReady = true;
+                    document.getElementById('user-id').textContent = userId.substring(0, 6) + '...';
+                    document.getElementById('user-id-display').classList.remove('hidden');
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('main-content').style.display = 'block';
+                    document.getElementById('main-content').classList.add('animate-fade-in');
+                    applyTabVisibility(); // Apply menu preferences
+                    setupListeners();
+                } else {
+                    try {
+                        if (initialAuthToken) await signInWithCustomToken(auth, initialAuthToken);
+                        else await signInAnonymously(auth);
+                    } catch (e) { console.error(e); }
+                }
+            });
+        }
+
+        const getCollectionRef = (collectionName) => {
+            if (!userId) return collection(db, `artifacts/${appId}/users/anonymous-temp/${collectionName}`); 
+            return isSharedMode 
+                ? collection(db, `artifacts/${appId}/public/data/${collectionName}`)
+                : collection(db, `artifacts/${appId}/users/${userId}/${collectionName}`);
+        };
+
+        function setupListeners() {
+            unsubscribers.forEach(u => u());
+            unsubscribers = [];
+
+            if (!isAuthReady) return;
+
+            const setup = (colName, callback) => {
+                const q = query(getCollectionRef(colName));
+                const unsub = onSnapshot(q, (snapshot) => {
+                    const data = [];
+                    snapshot.forEach(doc => data.push({ id: doc.id, ...doc.data() }));
+                    callback(data);
+                });
+                unsubscribers.push(unsub);
+            };
+
+            setup(COL_TRANSACTIONS, (data) => {
+                data.sort((a, b) => {
+                    if (a.date !== b.date) return b.date.localeCompare(a.date);
+                    // Fallback to createdAt for same-day sorting
+                    return (b.createdAt || 0) - (a.createdAt || 0);
+                });
+                transactions = data;
+                // Initially render all (with filters)
+                applyFiltersAndSearch();
+                calculateTotals(transactions);
+            });
+ 
+            setup(COL_WALLETS, (data) => {
+                wallets = data;
+                if (wallets.length === 0) seedDefaults('wallets');
+                updateWalletUI();
+                // Re-render tx list because wallet names might have changed/loaded
+                applyFiltersAndSearch();
+            });
+ 
+            setup(COL_USERS, (data) => {
+                userList = data;
+                if (userList.length === 0) seedDefaults('users');
+                updateSettingsUI();
+                updateTransactionFormOptions();
+            });
+ 
+            setup(COL_CATEGORIES, (data) => {
+                categoryList = data;
+                if (categoryList.length === 0) seedDefaults('categories');
+                updateSettingsUI();
+                updateTransactionFormOptions();
+            });
+        }
+
+        async function seedDefaults(type) {
+            const timestamp = new Date().getTime();
+            if (type === 'wallets') {
+                const defaults = [
+                    { name: "Cash (လက်ငင်း)", type: "Cash" },
+                    { name: "KPay", type: "Mobile Banking" },
+                    { name: "KBZ Bank", type: "Bank Account" },
+                    // --- NEW WALLET DEFAULTS ---
+                    { name: "ပညာရေး စုငွေ", type: "Bank Account" },
+                    { name: "အရေးပေါ် စုငွေ", type: "Bank Account" },
+                    { name: "ခရီးသွား စုငွေ", type: "Other" },
+                    { name: "အိမ်မက် စုငွေ", type: "Other" }
+                ];
+                defaults.forEach(d => addDoc(getCollectionRef(COL_WALLETS), { ...d, createdAt: timestamp }));
+            } else if (type === 'users') {
+                const defaults = [{ name: "မင်းဇာနည်လင်း" }, { name: "မိယဉ်စနိုင်း" }];
+                defaults.forEach(d => addDoc(getCollectionRef(COL_USERS), { ...d, createdAt: timestamp }));
+            } else if (type === 'categories') {
+                // ADDED NEW CATEGORIES
+                const income = ["လစာ", "အိမ်ငှားခ", "အလွတ်တန်းလုပ်ငန်း", "လက်ဆောင်", "ရင်းနှီးမြှုပ်နှံမှု"];
+                const expense = ["အစားအသောက်", "ဈေးဝယ်", "ပို့ဆောင်ရေး", "ဖုန်း/အင်တာနက်", "ကျန်းမာရေး", "အိမ်သုံးစရိတ်", "ပညာရေး"];
+                income.forEach(n => addDoc(getCollectionRef(COL_CATEGORIES), { name: n, type: 'Income', createdAt: timestamp }));
+                expense.forEach(n => addDoc(getCollectionRef(COL_CATEGORIES), { name: n, type: 'Payment', createdAt: timestamp }));
+            }
+        }
+
+        window.toggleSharedMode = (enableShared) => {
+            if (isSharedMode === enableShared) return;
+            isSharedMode = enableShared;
+            
+            modeButtons.private.className = isSharedMode ? "px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-500 hover:text-slate-700 flex items-center gap-1" : "px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-white text-slate-800 shadow-sm flex items-center gap-1";
+            modeButtons.shared.className = isSharedMode ? "px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-white text-indigo-600 shadow-sm flex items-center gap-1" : "px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-500 hover:text-slate-700 flex items-center gap-1";
+            
+            setupListeners();
+            showMessage(`${isSharedMode ? 'မျှဝေထားသော' : 'ကိုယ်ပိုင်'} မှတ်တမ်းသို့ ပြောင်းလဲပြီးပါပြီ။`, 'success');
+        };
+
+        // --- UI UPDATES ---
+        function getWalletBalance(walletId) {
+            if (!walletId) return 0;
+            let bal = 0;
+            transactions.forEach(t => {
+                if (t.walletId === walletId) {
+                    if (t.type === 'Income') bal += t.amount;
+                    else bal -= t.amount;
+                }
+            });
+            return bal;
+        }
+
+        function updateWalletUI() {
+            const select = document.getElementById('form-wallet-select');
+            const currentVal = select.value;
+            select.innerHTML = '<option value="" disabled selected>ငွေစုဗူး ရွေးပါ...</option>';
+            wallets.forEach(w => {
+                const opt = document.createElement('option');
+                opt.value = w.id;
+                opt.textContent = w.name;
+                select.appendChild(opt);
+            });
+            if (currentVal) select.value = currentVal;
+
+            const container = document.getElementById('wallet-cards');
+            container.innerHTML = '';
+            wallets.forEach(w => {
+                const balance = getWalletBalance(w.id);
+                const div = document.createElement('div');
+                div.className = "bg-white p-5 rounded-2xl border border-slate-100 shadow-sm relative group hover:border-indigo-200 transition-all";
+                div.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
+                            <i class="${w.type === 'Cash' ? 'ri-cash-line' : 'ri-bank-card-line'} text-xl"></i>
+                        </div>
+                        <div class="flex gap-1">
+                            <button onclick="window.triggerModal('edit-wallet', '${w.id}', '${w.name}')" class="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg hover:bg-indigo-50 transition-colors" title="အမည်ပြင်ရန်">
+                                <i class="ri-edit-2-line"></i>
+                            </button>
+                            <button onclick="window.triggerModal('delete-wallet', '${w.id}')" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors" title="ဖျက်ရန်">
+                                <i class="ri-delete-bin-line"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-slate-700">${w.name}</h4>
+                        <p class="text-xs text-slate-400 mb-3">${w.type}</p>
+                        <p class="text-2xl font-bold ${balance < 0 ? 'text-red-600' : 'text-slate-800'}">${formatTHB(balance)}</p>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateSettingsUI() {
+            const renderList = (list, elId, deleteAction) => {
+                const el = document.getElementById(elId);
+                el.innerHTML = '';
+                list.forEach(item => {
+                    const li = document.createElement('li');
+                    li.className = "flex justify-between items-center bg-slate-50 p-2 rounded-lg border border-slate-100";
+                    li.innerHTML = `
+                        <span class="text-sm text-slate-700 font-medium">${item.name}</span>
+                        <button onclick="window.triggerModal('${deleteAction}', '${item.id}')" class="text-slate-400 hover:text-red-500 px-2">
+                            <i class="ri-close-circle-line"></i>
+                        </button>
+                    `;
+                    el.appendChild(li);
+                });
+            };
+            renderList(userList, 'settings-user-list', 'delete-user');
+            renderList(categoryList.filter(c => c.type === 'Income'), 'settings-income-list', 'delete-cat');
+            renderList(categoryList.filter(c => c.type === 'Payment'), 'settings-expense-list', 'delete-cat');
+        
+            // --- New: Render Menu Toggles ---
+            const menuToggleContainer = document.getElementById('menu-toggle-list');
+            menuToggleContainer.innerHTML = '';
+            const hiddenTabs = JSON.parse(localStorage.getItem('hiddenTabs') || '[]');
+            
+            const tabsToToggle = [
+                { id: 'history', name: 'မှတ်တမ်းဟောင်းများ' },
+                { id: 'wallets', name: 'ငွေစုဗူးများ' },
+                { id: 'reports', name: 'အစီရင်ခံစာ' }
+            ];
+
+            tabsToToggle.forEach(tab => {
+                const isHidden = hiddenTabs.includes(tab.id);
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex items-center space-x-2';
+                wrapper.innerHTML = `
+                    <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                        <input type="checkbox" name="${tab.id}" id="toggle-${tab.id}" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-2 border-gray-300 appearance-none cursor-pointer" ${!isHidden ? 'checked' : ''}/>
+                        <label for="toggle-${tab.id}" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer"></label>
+                    </div>
+                    <label for="toggle-${tab.id}" class="text-sm font-medium text-slate-700 cursor-pointer">${tab.name}</label>
+                `;
+                
+                const checkbox = wrapper.querySelector(`#toggle-${tab.id}`);
+                checkbox.addEventListener('change', (e) => {
+                    let currentHidden = JSON.parse(localStorage.getItem('hiddenTabs') || '[]');
+                    if (e.target.checked) { // Checked = VISIBLE
+                        currentHidden = currentHidden.filter(t => t !== tab.id);
+                    } else { // Unchecked = HIDDEN
+                        if (!currentHidden.includes(tab.id)) {
+                            currentHidden.push(tab.id);
+                        }
+                    }
+                    localStorage.setItem('hiddenTabs', JSON.stringify(currentHidden));
+                    applyTabVisibility();
+                });
+
+                menuToggleContainer.appendChild(wrapper);
+            });
+        }
+
+        function updateTransactionFormOptions() {
+            const userSelect = document.getElementById('user-select');
+            const userFilterSelect = document.getElementById('filter-user');
+            
+            const currUserForm = userSelect.value;
+            const currUserFilter = userFilterSelect.value;
+            
+            userSelect.innerHTML = '';
+            userFilterSelect.innerHTML = '<option value="all">အသုံးပြုသူအားလုံး</option>';
+            
+            userList.forEach(u => {
+                const optForm = document.createElement('option');
+                optForm.value = u.name;
+                optForm.textContent = u.name;
+                userSelect.appendChild(optForm);
+                
+                const optFilter = document.createElement('option');
+                optFilter.value = u.name;
+                optFilter.textContent = u.name;
+                userFilterSelect.appendChild(optFilter);
+            });
+            
+            if (currUserForm && userList.some(u => u.name === currUserForm)) userSelect.value = currUserForm;
+            if (currUserFilter && userList.some(u => u.name === currUserFilter)) userFilterSelect.value = currUserFilter;
+
+            const type = document.getElementById('type').value;
+            const descSelect = document.getElementById('description-select');
+            const currDesc = descSelect.value;
+            descSelect.innerHTML = '';
+            
+            const relevantCats = categoryList.filter(c => c.type === type);
+            relevantCats.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.name;
+                opt.textContent = c.name;
+                descSelect.appendChild(opt);
+            });
+            if (relevantCats.length > 0) descSelect.value = relevantCats[0].name;
+        }
+
+        // --- RENDER LIST (NEW CARD-BASED UI) ---
+        function renderTransactionList(data) {
+            const listContainer = document.getElementById('transaction-list-cards');
+            listContainer.innerHTML = '';
+            
+            if (!data || data.length === 0) {
+                document.getElementById('no-records').classList.remove('hidden');
+            } else {
+                document.getElementById('no-records').classList.add('hidden');
+                data.forEach(t => {
+                    const isInc = t.type === 'Income';
+                    const w = wallets.find(x => x.id === t.walletId);
+                    const wName = w ? w.name : '-';
+                    
+                    const card = document.createElement('div');
+                    card.className = 'bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-row sm:items-center sm:justify-between gap-4 transition-all hover:shadow-md hover:border-slate-200';
+                    
+                    card.innerHTML = `
+                        <div class="flex items-center gap-3 flex-1">
+                            <!-- NEW: Checkbox -->
+                            <input type="checkbox" data-id="${t.id}" 
+                                   class="selection-checkbox ${isSelectionMode ? '' : 'hidden'} w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 transition-all" 
+                                   onchange="window.toggleTxSelection('${t.id}', this.checked)">
+
+                            <div class="p-2.5 rounded-full ${isInc ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}">
+                                <i class="${isInc ? 'ri-arrow-up-line' : 'ri-arrow-down-line'} text-xl"></i>
+                            </div>
+                            <div class="flex-1">
+                                <p class="font-bold text-slate-800">${t.description}</p>
+                                <p class="text-xs text-slate-500"><span class="font-medium">${t.user}</span> • <span class="text-indigo-600">${wName}</span></p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex sm:flex-col justify-between items-end sm:items-end gap-1 sm:gap-0 pl-12 sm:pl-0">
+                            <p class="text-lg font-bold ${isInc ? 'text-green-600' : 'text-red-600'}">${isInc ? '+' : '-'}${formatTHB(t.amount)}</p>
+                            <p class="text-xs text-slate-400 font-medium">${t.date}</p>
+                        </div>
+
+                        <div class="absolute top-4 right-4 sm:relative sm:top-auto sm:right-auto">
+                            <!-- MODIFIED: Added class and visibility toggle -->
+                            <button onclick="window.triggerModal('delete-tx', '${t.id}')" 
+                                    class="individual-delete-btn ${isSelectionMode ? 'hidden' : ''} text-slate-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors">
+                                <i class="ri-delete-bin-line text-lg"></i>
+                            </button>
+                        </div>
+                    `;
+                    listContainer.appendChild(card);
+                });
+            }
+        }
+
+        function calculateTotals(data) {
+            let inc = 0, exp = 0;
+            data.forEach(t => t.type === 'Income' ? inc += t.amount : exp += t.amount);
+            document.getElementById('total-income').textContent = formatTHB(inc);
+            document.getElementById('total-expense').textContent = formatTHB(exp);
+            document.getElementById('net-balance').textContent = formatTHB(inc - exp);
+            updateReports();
+        }
+
+        function updateReports() {
+            const month = document.getElementById('month-filter').value;
+            if (!month) return;
+            const year = month.split('-')[0]; // Get the year
+            
+            const filteredByMonth = transactions.filter(t => t.date.startsWith(month));
+            const filteredByYear = transactions.filter(t => t.date.startsWith(year)); // Filter by year
+
+            let inc = 0, exp = 0;
+            filteredByMonth.forEach(t => t.type === 'Income' ? inc += t.amount : exp += t.amount);
+            document.getElementById('month-income').textContent = formatTHB(inc);
+            document.getElementById('month-expense').textContent = formatTHB(exp);
+            document.getElementById('month-net').textContent = formatTHB(inc - exp);
+
+            updateChart('Income', filteredByMonth, 'incomeChart');
+            updateChart('Payment', filteredByMonth, 'expenseChart');
+            updateComparisonChart(filteredByMonth); // Daily chart for selected month
+            updateComparisonChartMonthly(filteredByYear); // Monthly chart for selected year
+        }
+
+        let chartInstances = {};
+        function updateChart(type, data, canvasId) { // Removed 'colors' parameter
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            const typeData = data.filter(t => t.type === type);
+            const map = {};
+            typeData.forEach(t => map[t.description] = (map[t.description] || 0) + t.amount);
+            const labels = Object.keys(map);
+            const values = Object.values(map);
+ 
+            // Use the new vibrant color palette
+            const chartColors = labels.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]);
+
+            if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+            if (values.length === 0) {
+                 chartInstances[canvasId] = new Chart(ctx, { type: 'doughnut', data: { labels: ['No Data'], datasets: [{ data: [1], backgroundColor: ['#e2e8f0'] }] }, options: { plugins: { legend: { display: false } }, cutout: '70%' } });
+                 return;
+            }
+            chartInstances[canvasId] = new Chart(ctx, {
+                type: 'doughnut',
+                data: { labels, datasets: [{ data: values, backgroundColor: chartColors, borderWidth: 0 }] },
+                options: { maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } } } }
+            });
+        }
+
+        // --- DAILY COMPARISON CHART ---
+        function updateComparisonChart(data) {
+            const canvasId = 'comparisonChart';
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            
+            const monthStr = document.getElementById('month-filter').value;
+            if (!monthStr || data.length === 0) { // Clear chart if no data or month
+                 if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+                 chartInstances[canvasId] = new Chart(ctx, { type: 'bar', data: { labels: ['No Data'], datasets: [{ label: 'Income', data: [0] }, { label: 'Expense', data: [0] }] }, options: { maintainAspectRatio: false } });
+                 return;
+            }
+
+            const [year, month] = monthStr.split('-').map(Number);
+            const daysInMonth = new Date(year, month, 0).getDate();
+            
+            const labels = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+            const incomeData = new Array(daysInMonth).fill(0);
+            const expenseData = new Array(daysInMonth).fill(0);
+
+            data.forEach(t => {
+                const dayIndex = new Date(t.date + 'T00:00:00').getDate() - 1; // Get day of month (0-indexed)
+                if (dayIndex >= 0 && dayIndex < daysInMonth) {
+                    if (t.type === 'Income') incomeData[dayIndex] += t.amount;
+                    else expenseData[dayIndex] += t.amount;
+                }
+            });
+
+            if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+            chartInstances[canvasId] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'ဝင်ငွေ (Income)',
+                            data: incomeData,
+                            backgroundColor: 'rgba(16, 185, 129, 0.7)', // Emerald 500
+                            borderColor: '#10b981',
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'ကုန်ကျစရိတ် (Expense)',
+                            data: expenseData,
+                            backgroundColor: 'rgba(239, 68, 68, 0.7)', // Red 500
+                            borderColor: '#ef4444',
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    responsive: true,
+                    scales: {
+                        y: { beginAtZero: true, ticks: { callback: (val) => '฿' + (val/1000) + 'k' } },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatTHB(ctx.raw)}` } }
+                    },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    }
+                }
+            });
+        }
+
+        // --- NEW: MONTHLY COMPARISON CHART ---
+        function updateComparisonChartMonthly(data) {
+            const canvasId = 'comparisonChartMonthly';
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            
+            if (data.length === 0) {
+                 if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+                 chartInstances[canvasId] = new Chart(ctx, { type: 'bar', data: { labels: ['No Data'], datasets: [{ label: 'Income', data: [0] }, { label: 'Expense', data: [0] }] }, options: { maintainAspectRatio: false } });
+                 return;
+            }
+
+            const labels = ["ဇန်", "ဖေ", "မတ်", "ဧ", "မေ", "ဇွန်", "ဇူ", "ဩ", "စက်", "အောက်", "နို", "ဒီ"];
+            const incomeData = new Array(12).fill(0);
+            const expenseData = new Array(12).fill(0);
+
+            data.forEach(t => {
+                const monthIndex = new Date(t.date + 'T00:00:00').getMonth(); // 0-11
+                if (t.type === 'Income') incomeData[monthIndex] += t.amount;
+                else expenseData[monthIndex] += t.amount;
+            });
+
+            if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+            chartInstances[canvasId] = new Chart(ctx, {
+                type: 'bar', // You can change this to 'line' if you prefer
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'ဝင်ငွေ (Income)',
+                            data: incomeData,
+                            backgroundColor: 'rgba(16, 185, 129, 0.7)', // Emerald 500
+                            borderColor: '#10b981',
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'ကုန်ကျစရိတ် (Expense)',
+                            data: expenseData,
+                            backgroundColor: 'rgba(239, 68, 68, 0.7)', // Red 500
+                            borderColor: '#ef4444',
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    responsive: true,
+                    scales: {
+                        y: { beginAtZero: true, ticks: { callback: (val) => '฿' + (val/1000) + 'k' } },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatTHB(ctx.raw)}` } }
+                    },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    }
+                }
+            });
+        }
+
+
+        // --- NEW: FILTERS & SEARCH ---
+        function applyFiltersAndSearch() {
+            const term = document.getElementById('search-input').value.toLowerCase();
+            const typeFilter = document.getElementById('filter-type').value;
+            const userFilter = document.getElementById('filter-user').value;
+
+            let filtered = transactions;
+
+            // 1. Filter by Type
+            if (typeFilter !== 'all') {
+                filtered = filtered.filter(t => t.type === typeFilter);
+            }
+
+            // 2. Filter by User
+            if (userFilter !== 'all') {
+                filtered = filtered.filter(t => t.user === userFilter);
+            }
+
+            // 3. Filter by Search Term
+            if (term) {
+                filtered = filtered.filter(t => {
+                    const w = wallets.find(x => x.id === t.walletId);
+                    const wName = w ? w.name.toLowerCase() : '';
+                    return t.date.toLowerCase().includes(term) ||
+                           t.user.toLowerCase().includes(term) ||
+                           t.type.toLowerCase().includes(term) ||
+                           t.description.toLowerCase().includes(term) ||
+                           t.amount.toString().includes(term) ||
+                           wName.includes(term);
+                });
+            }
+            
+            renderTransactionList(filtered);
+        }
+
+        // Add Listeners for new filters
+        document.getElementById('search-input').addEventListener('input', applyFiltersAndSearch);
+        document.getElementById('filter-type').addEventListener('change', applyFiltersAndSearch);
+        document.getElementById('filter-user').addEventListener('change', applyFiltersAndSearch);
+
+
+        // --- CSV EXPORT (UPDATED) ---
+        document.getElementById('exportButton').addEventListener('click', () => {
+            if (!transactions.length) return showMessage("No data to export", 'error');
+            
+            // Header (Added CreatedAt)
+            const headers = ["Date", "User", "Type", "Wallet", "Description", "Amount", "CreatedAt", "ID"];
+            let csv = '\uFEFF' + headers.join(',') + '\n'; // Add BOM for UTF-8
+
+            transactions.forEach(row => {
+                 const wName = wallets.find(w => w.id === row.walletId)?.name || 'Unknown';
+                 // Escape quotes
+                 const cleanDesc = row.description ? row.description.replace(/"/g, '""') : '';
+                 // Format timestamp
+                 const createdTimestamp = row.createdAt ? new Date(row.createdAt).toISOString() : 'N/A';
+                 
+                 csv += `"${row.date}","${row.user}","${row.type}","${wName}","${cleanDesc}",${row.amount},"${createdTimestamp}","${row.id}"\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `finance_data_${new Date().toISOString().slice(0,10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showMessage("CSV exported successfully", 'success');
+        });
+
+        // --- CSV IMPORT (FIXED) ---
+        const importBtn = document.getElementById('importButton');
+        const fileInput = document.getElementById('importFile');
+        const importModal = document.getElementById('import-modal');
+        const btnAppend = document.getElementById('import-append');
+        const btnReplace = document.getElementById('import-replace');
+        const btnCancelImport = document.getElementById('cancel-import');
+
+        importBtn.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                pendingCsvData = e.target.result;
+                fileInput.value = '';
+                importModal.classList.remove('hidden');
+            };
+            reader.readAsText(file);
+        });
+
+        btnCancelImport.addEventListener('click', () => {
+            pendingCsvData = null;
+            importModal.classList.add('hidden');
+        });
+
+        btnAppend.addEventListener('click', () => executeImport(false));
+        btnReplace.addEventListener('click', () => executeImport(true));
+
+        async function executeImport(shouldReplace) {
+            importModal.classList.add('hidden');
+            if (!pendingCsvData) return;
+
+            try {
+                // Handle CRLF and BOM
+                let content = pendingCsvData;
+                if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1);
+                const lines = content.split(/\r\n|\n/);
+                
+                if (lines.length < 2) throw new Error("File is empty or invalid.");
+                
+                showMessage(shouldReplace ? "Cleaning & Importing..." : "Importing...", 'success');
+
+                if (shouldReplace) {
+                    const q = query(getCollectionRef(COL_TRANSACTIONS));
+                    const snapshot = await getDocs(q);
+                    const batchSize = 400;
+                    let batch = writeBatch(db);
+                    let count = 0;
+                    for (const doc of snapshot.docs) {
+                        batch.delete(doc.ref);
+                        count++;
+                        if (count >= batchSize) {
+                            await batch.commit();
+                            batch = writeBatch(db);
+                            count = 0;
+                        }
+                    }
+                    if (count > 0) await batch.commit();
+                }
+
+                let successCount = 0;
+                // Default wallet logic: try finding 'Cash', otherwise first available
+                let defaultWalletId = wallets.length > 0 ? wallets[0].id : null;
+                const cashW = wallets.find(w => w.type === 'Cash');
+                if (cashW) defaultWalletId = cashW.id;
+
+                // Regex to parse CSV line with quotes
+                const parseCSVLine = (str) => {
+                    const arr = [];
+                    let quote = false; 
+                    let col = '';
+                    for (let i = 0; i < str.length; i++) {
+                        const c = str[i];
+                        if (c === '"') { 
+                            if (i+1 < str.length && str[i+1] === '"') { col += '"'; i++; } // Double quote
+                            else quote = !quote; 
+                        } else if (c === ',' && !quote) { arr.push(col); col = ''; }
+                        else col += c;
+                    }
+                    arr.push(col);
+                    return arr;
+                };
+
+                // Start from index 1 (skip header)
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    
+                    const cols = parseCSVLine(line);
+                    if (cols.length < 5) continue;
+
+                    let date, user, type, walletName, desc, amount, createdAtStr;
+                    
+                    // Check header format
+                    // New: "Date", "User", "Type", "Wallet", "Description", "Amount", "CreatedAt", "ID" (8 cols)
+                    // Old: "Date", "User", "Type", "Wallet", "Description", "Amount", "ID" (7 cols)
+                    // Older: Date, User, Type, Desc, Amount (5 cols)
+
+                    if (cols.length >= 7) { 
+                        date = cols[0];
+                        user = cols[1];
+                        type = cols[2];
+                        walletName = cols[3];
+                        desc = cols[4];
+                        amount = parseFloat(cols[5]);
+                        createdAtStr = cols[6]; // This might be CreatedAt or ID
+                    } else if (cols.length === 6) {
+                        date = cols[0];
+                        user = cols[1];
+                        type = cols[2];
+                        walletName = cols[3];
+                        desc = cols[4];
+                        amount = parseFloat(cols[5]);
+                        createdAtStr = null;
+                    } else if (cols.length === 5) {
+                        date = cols[0];
+                        user = cols[1];
+                        type = cols[2];
+                        desc = cols[3];
+                        amount = parseFloat(cols[4]);
+                        walletName = '';
+                        createdAtStr = null;
+                    } else {
+                        continue; 
+                    }
+
+                    if (!date || isNaN(amount)) continue;
+
+                    // Resolve Wallet ID
+                    let walletId = defaultWalletId;
+                    if (walletName) {
+                        const foundW = wallets.find(w => w.name.trim().toLowerCase() === walletName.trim().toLowerCase());
+                        if (foundW) walletId = foundW.id;
+                    }
+
+                    // Resolve CreatedAt
+                    let createdAt = new Date().getTime(); // Default to now
+                    if (createdAtStr) {
+                        const parsedTime = Date.parse(createdAtStr);
+                        if (!isNaN(parsedTime)) {
+                            createdAt = parsedTime;
+                        }
+                    }
+
+                    await addDoc(getCollectionRef(COL_TRANSACTIONS), {
+                        user: user || 'Unknown',
+                        type: type || 'Income',
+                        description: desc || 'Imported',
+                        amount: amount,
+                        date: date,
+                        walletId: walletId, 
+                        createdAt: createdAt
+                    });
+                    successCount++;
+                }
+                
+                showMessage(`Import Success: ${successCount} records.`, 'success');
+            } catch (e) {
+                showMessage(`Import Failed: ${e.message}`, 'error');
+                console.error(e);
+            } finally {
+                pendingCsvData = null;
+            }
+        }
+
+        // --- INTERACTIONS ---
+        document.getElementById('transaction-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!isAuthReady) return;
+            const user = document.getElementById('user-select').value;
+            const type = document.getElementById('type').value;
+            const walletId = document.getElementById('form-wallet-select').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const date = document.getElementById('date').value;
+            const description = document.getElementById('description-select').value;
+
+            if (!walletId) return showMessage("ငွေစုဗူး ရွေးချယ်ပါ", 'error');
+            if (!description) return showMessage("ဖော်ပြချက် ရွေးချယ်ပါ", 'error');
+            if (type === 'Payment') {
+                const bal = getWalletBalance(walletId);
+                if (bal < amount) return showMessage(`လက်ကျန်ငွေမလုံလောက်ပါ! (လက်ကျန်: ${formatTHB(bal)})`, 'error');
+            }
+
+            try {
+                await addDoc(getCollectionRef(COL_TRANSACTIONS), { 
+                    user, 
+                    type, 
+                    description, 
+                    amount, 
+                    date, 
+                    walletId, 
+                    createdAt: new Date().getTime() // Add timestamp on creation
+                });
+                document.getElementById('amount').value = '';
+                const newBal = getWalletBalance(walletId) - (type === 'Payment' ? amount : -amount);
+                document.getElementById('wallet-balance-hint').textContent = `လက်ကျန်: ${formatTHB(newBal)}`;
+                showMessage("အောင်မြင်သည်", 'success');
+            } catch (err) { showMessage(err.message, 'error'); }
+        });
+
+        document.getElementById('add-wallet-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('new-wallet-name').value.trim();
+            const type = document.getElementById('new-wallet-type').value;
+            if (name) {
+                await addDoc(getCollectionRef(COL_WALLETS), { name, type, createdAt: new Date().getTime() });
+                document.getElementById('new-wallet-name').value = '';
+                showMessage("ငွေစုဗူး အသစ်ထည့်ပြီးပါပြီ", 'success');
+            }
+        });
+
+        document.getElementById('add-user-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('setting-new-user').value.trim();
+            if (name) {
+                await addDoc(getCollectionRef(COL_USERS), { name, createdAt: new Date().getTime() });
+                document.getElementById('setting-new-user').value = '';
+            }
+        });
+
+        const addCat = async (id, type) => {
+            const name = document.getElementById(id).value.trim();
+            if (name) {
+                await addDoc(getCollectionRef(COL_CATEGORIES), { name, type, createdAt: new Date().getTime() });
+                document.getElementById(id).value = '';
+            }
+        };
+        document.getElementById('add-income-cat-form').addEventListener('submit', (e) => { e.preventDefault(); addCat('setting-new-income', 'Income'); });
+        document.getElementById('add-expense-cat-form').addEventListener('submit', (e) => { e.preventDefault(); addCat('setting-new-expense', 'Payment'); });
+
+        const modal = document.getElementById('delete-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDesc = document.getElementById('modal-desc');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalIconBg = document.getElementById('modal-icon-bg');
+        const modalInput = document.getElementById('modal-input');
+        const btnConfirm = document.getElementById('confirm-delete');
+
+        window.triggerModal = (action, id, extraData = null) => {
+            activeModalAction = action;
+            activeModalId = id;
+            activeModalData = extraData;
+            modal.classList.remove('hidden');
+            modalInput.classList.add('hidden');
+
+            if (action.includes('delete')) {
+                modalTitle.innerText = "ဖျက်ရန် အတည်ပြုပါ";
+                modalDesc.innerText = "ဤအချက်အလက်ကို ဖျက်ရန် သေချာပါသလား? ပြန်ယူ၍မရနိုင်ပါ။";
+                modalIcon.className = "ri-delete-bin-line text-2xl text-red-600";
+                modalIconBg.className = "bg-red-100 rounded-full p-3 inline-flex mb-3";
+                btnConfirm.className = "flex-1 py-2.5 px-4 bg-red-600 text-white font-medium rounded-xl hover:bg-red-700 transition-colors shadow-lg";
+                btnConfirm.innerText = "ဖျက်မည်";
+            } else if (action === 'edit-wallet') {
+                modalTitle.innerText = "အမည်ပြောင်းမည်";
+                modalDesc.innerText = "ငွေစုဗူး အမည်သစ်ကို ရိုက်ထည့်ပါ။";
+                modalIcon.className = "ri-edit-2-line text-2xl text-indigo-600";
+                modalIconBg.className = "bg-indigo-100 rounded-full p-3 inline-flex mb-3";
+                btnConfirm.className = "flex-1 py-2.5 px-4 bg-indigo-600 text-white font-medium rounded-xl hover:bg-indigo-700 transition-colors shadow-lg";
+                btnConfirm.innerText = "သိမ်းဆည်းမည်";
+                modalInput.classList.remove('hidden');
+                modalInput.value = extraData; 
+                setTimeout(() => modalInput.focus(), 100);
+            }
+        };
+
+        document.getElementById('cancel-delete').addEventListener('click', () => modal.classList.add('hidden'));
+
+        btnConfirm.addEventListener('click', async () => {
+            const btnText = btnConfirm.innerText;
+            btnConfirm.innerText = "...";
+            btnConfirm.disabled = true;
+
+            try {
+                if (activeModalAction === 'delete-tx') await deleteDoc(doc(getCollectionRef(COL_TRANSACTIONS), activeModalId));
+                if (activeModalAction === 'delete-wallet') await deleteDoc(doc(getCollectionRef(COL_WALLETS), activeModalId));
+                if (activeModalAction === 'delete-user') await deleteDoc(doc(getCollectionRef(COL_USERS), activeModalId));
+                if (activeModalAction === 'delete-cat') await deleteDoc(doc(getCollectionRef(COL_CATEGORIES), activeModalId));
+                if (activeModalAction === 'edit-wallet') {
+                    const newName = modalInput.value.trim();
+                    if (newName) await updateDoc(doc(getCollectionRef(COL_WALLETS), activeModalId), { name: newName });
+                }
+                // --- NEW: Handle Bulk Delete ---
+                if (activeModalAction === 'delete-bulk') {
+                    await executeBulkDelete();
+                }
+                showMessage("အောင်မြင်သည်", 'success');
+            } catch (e) {
+                showMessage("Error", 'error');
+                console.error(e);
+            } finally {
+                modal.classList.add('hidden');
+                btnConfirm.innerText = btnText;
+                btnConfirm.disabled = false;
+            }
+        });
+
+        function showMessage(msg, type) {
+            const box = document.getElementById('message-box');
+            box.textContent = msg;
+            box.className = `mt-4 rounded-lg p-3 text-sm text-center font-medium transition-all ${type === 'error' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`;
+            box.classList.remove('hidden');
+            setTimeout(() => box.classList.add('hidden'), 3000);
+        }
+
+        window.switchTab = (tab) => {
+            // --- MODIFIED: Handle both Desktop and Mobile tabs ---
+            
+            // 1. Handle Views
+            Object.values(views).forEach(v => v.classList.add('hidden'));
+            views[tab].classList.remove('hidden');
+            
+            // 2. Handle all Tab Buttons (Desktop + Mobile)
+            const allTabBtns = document.querySelectorAll('[data-tab]');
+            allTabBtns.forEach(btn => {
+                const btnTab = btn.getAttribute('data-tab');
+                
+                if (btn.id.startsWith('mobile-')) {
+                    // Mobile styling
+                    if (btnTab === tab) {
+                        btn.classList.add('text-indigo-600');
+                        btn.classList.remove('text-slate-500');
+                    } else {
+                        btn.classList.add('text-slate-500');
+                        btn.classList.remove('text-indigo-600');
+                    }
+                } else {
+                    // Desktop styling
+                    if (btnTab === tab) {
+                        btn.className = "px-6 py-2.5 rounded-lg text-sm font-medium transition-all bg-white text-indigo-600 shadow-sm";
+                    } else {
+                        btn.className = "px-6 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-500 hover:text-slate-700";
+                    }
+                }
+            });
+            
+            // 3. Apply visibility (in case a hidden tab is default)
+            applyTabVisibility();
+            
+            // 4. Trigger updates
+            if (tab === 'reports') updateReports();
+            if (tab === 'settings') updateSettingsUI();
+            if (tab === 'history') {
+                toggleSelectionMode(false); // Always reset selection mode when switching to history
+                applyFiltersAndSearch();
+            }
+        };
+
+        document.getElementById('type').addEventListener('change', updateTransactionFormOptions);
+        document.getElementById('form-wallet-select').addEventListener('change', (e) => {
+             const wId = e.target.value;
+             const hint = document.getElementById('wallet-balance-hint');
+             if (wId) {
+                 const bal = getWalletBalance(wId);
+                 hint.textContent = `လက်ကျန်: ${formatTHB(bal)}`;
+                 hint.className = `mt-1 text-xs text-right font-medium h-4 ${bal < 0 ? 'text-red-500' : 'text-indigo-500'}`;
+             } else hint.textContent = '';
+        });
+        document.getElementById('month-filter').addEventListener('change', updateReports);
+
+        // --- NEW: TAB VISIBILITY ---
+        function applyTabVisibility() {
+            const hiddenTabs = JSON.parse(localStorage.getItem('hiddenTabs') || '[]');
+            
+            hiddenTabs.forEach(tabId => {
+                const desktopTab = document.getElementById(`tab-${tabId}`);
+                const mobileTab = document.querySelector(`[data-tab="${tabId}"].mobile-nav-btn`);
+                if (desktopTab) desktopTab.classList.add('hidden');
+                if (mobileTab) mobileTab.classList.add('hidden');
+            });
+            
+            // Ensure visible tabs are shown
+            ['history', 'wallets', 'reports'].forEach(tabId => {
+                if (!hiddenTabs.includes(tabId)) {
+                    const desktopTab = document.getElementById(`tab-${tabId}`);
+                    const mobileTab = document.querySelector(`[data-tab="${tabId}"].mobile-nav-btn`);
+                    if (desktopTab) desktopTab.classList.remove('hidden');
+                    if (mobileTab) mobileTab.classList.remove('hidden');
+                }
+            });
+
+            // Ensure active tab is still visible, or switch to default
+            const activeTabBtn = document.querySelector('.bg-white.text-indigo-600.shadow-sm');
+            if (activeTabBtn && activeTabBtn.classList.contains('hidden')) {
+                switchTab('transactions');
+            }
+        }
+
+        // --- NEW: DRAG & DROP TABS ---
+        function loadTabOrder() {
+            const container = tabs.transactions.parentElement;
+            const savedOrder = JSON.parse(localStorage.getItem('tabOrder') || '[]');
+            if (savedOrder.length > 0) {
+                savedOrder.forEach(tabId => {
+                    const tab = document.getElementById(tabId);
+                    if (tab) container.appendChild(tab);
+                });
+            }
+        }
+
+        function saveTabOrder() {
+            const container = tabs.transactions.parentElement;
+            const tabOrder = Array.from(container.children).map(tab => tab.id);
+            localStorage.setItem('tabOrder', JSON.stringify(tabOrder));
+        }
+
+        function initTabDragAndDrop() {
+            const container = tabs.transactions.parentElement;
+            let draggingEl = null;
+
+            const getDragAfterElement = (container, x) => {
+                const draggableElements = [...container.querySelectorAll('button[id^="tab-"]:not(.dragging):not(.hidden)')];
+                return draggableElements.reduce((closest, child) => {
+                    const box = child.getBoundingClientRect();
+                    const offset = x - box.left - box.width / 2;
+                    if (offset < 0 && offset > closest.offset) {
+                        return { offset: offset, element: child };
+                    } else {
+                        return closest;
+                    }
+                }, { offset: Number.NEGATIVE_INFINITY }).element;
+            };
+
+            // Add draggable=true to all tabs
+            // FIXED: Added 'if (tab)' to prevent error if an element is missing
+            Object.values(tabs).forEach(tab => {
+                if (tab) tab.setAttribute('draggable', 'true');
+            });
+
+            // --- Mouse Drag Events ---
+            container.addEventListener('dragstart', (e) => {
+                if (e.target.tagName === 'BUTTON' && e.target.id.startsWith('tab-')) {
+                    draggingEl = e.target;
+                    setTimeout(() => draggingEl.classList.add('dragging'), 0);
+                }
+            });
+
+            container.addEventListener('dragend', (e) => {
+                if (draggingEl) {
+                    draggingEl.classList.remove('dragging');
+                    draggingEl = null;
+                    saveTabOrder();
+                }
+            });
+
+            container.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (!draggingEl) return;
+                
+                const afterElement = getDragAfterElement(container, e.clientX);
+                if (afterElement == null) {
+                    container.appendChild(draggingEl);
+                } else {
+                    container.insertBefore(draggingEl, afterElement);
+                }
+            });
+
+            // --- Touch Events ---
+            let touchDraggingEl = null;
+            
+            container.addEventListener('touchstart', (e) => {
+                const targetTab = e.target.closest('button[id^="tab-"]');
+                if (targetTab) {
+                    touchDraggingEl = targetTab;
+                    // Add visual cue
+                    touchDraggingEl.style.transition = 'transform 0.1s ease';
+                    touchDraggingEl.style.transform = 'scale(1.03)';
+                    touchDraggingEl.style.opacity = '0.7';
+                }
+            }, { passive: true });
+
+            container.addEventListener('touchmove', (e) => {
+                if (!touchDraggingEl) return;
+                
+                // We must prevent default to stop scrolling while dragging
+                e.preventDefault(); 
+                
+                const touch = e.touches[0];
+                const targetElement = document.elementFromPoint(touch.clientX, touch.clientY);
+                if (!targetElement) return;
+
+                const targetTab = targetElement.closest('button[id^="tab-"]');
+                
+                if (targetTab && targetTab !== touchDraggingEl && !targetTab.classList.contains('hidden')) {
+                    const rect = targetTab.getBoundingClientRect();
+                    const isAfter = touch.clientX > rect.left + rect.width / 2;
+                    
+                    if (isAfter) {
+                        // Insert after target
+                        if (targetTab.nextSibling) {
+                            container.insertBefore(touchDraggingEl, targetTab.nextSibling);
+                        } else {
+                            container.appendChild(touchDraggingEl);
+                        }
+                    } else {
+                        // Insert before target
+                        container.insertBefore(touchDraggingEl, targetTab);
+                    }
+                }
+            }, { passive: false }); // passive: false is required for preventDefault()
+
+            const touchEndHandler = () => {
+                if (touchDraggingEl) {
+                    // Reset styles
+                    touchDraggingEl.style.transform = '';
+                    touchDraggingEl.style.opacity = '';
+                    touchDraggingEl.style.transition = '';
+                    touchDraggingEl = null;
+                    saveTabOrder();
+                }
+            };
+
+            container.addEventListener('touchend', touchEndHandler);
+            container.addEventListener('touchcancel', touchEndHandler);
+        }
+
+        // --- NEW: Bulk Delete Functions ---
+        function toggleSelectionMode(forceState = null) {
+            isSelectionMode = forceState !== null ? forceState : !isSelectionMode;
+            selectedTxIds.clear();
+            
+            const selectBtn = document.getElementById('select-mode-btn');
+            const bulkBar = document.getElementById('bulk-delete-bar');
+            const checkboxes = document.querySelectorAll('.selection-checkbox');
+            const deleteBtns = document.querySelectorAll('.individual-delete-btn');
+
+            if (isSelectionMode) {
+                selectBtn.innerHTML = '<i class="ri-close-line"></i> <span class="hidden sm:inline">မလုပ်တော့ပါ</span>';
+                selectBtn.classList.remove('bg-blue-50', 'text-blue-600', 'border-blue-100', 'hover:bg-blue-100');
+                selectBtn.classList.add('bg-slate-100', 'text-slate-600', 'border-slate-200', 'hover:bg-slate-200');
+                bulkBar.classList.remove('hidden');
+                document.getElementById('selected-count').textContent = '0';
+                checkboxes.forEach(cb => { cb.classList.remove('hidden'); cb.checked = false; });
+                deleteBtns.forEach(btn => btn.classList.add('hidden'));
+            } else {
+                selectBtn.innerHTML = '<i class="ri-check-double-line"></i> <span class="hidden sm:inline">ရွေးရန်</span>';
+                selectBtn.classList.add('bg-blue-50', 'text-blue-600', 'border-blue-100', 'hover:bg-blue-100');
+                selectBtn.classList.remove('bg-slate-100', 'text-slate-600', 'border-slate-200', 'hover:bg-slate-200');
+                bulkBar.classList.add('hidden');
+                checkboxes.forEach(cb => cb.classList.add('hidden'));
+                deleteBtns.forEach(btn => btn.classList.remove('hidden'));
+            }
+        }
+
+        window.toggleTxSelection = (id, isChecked) => {
+            if (isChecked) {
+                selectedTxIds.add(id);
+            } else {
+                selectedTxIds.delete(id);
+            }
+            document.getElementById('selected-count').textContent = selectedTxIds.size;
+        };
+
+        async function executeBulkDelete() {
+            if (selectedTxIds.size === 0) {
+                showMessage("No items selected", 'error');
+                return;
+            }
+            
+            const batch = writeBatch(db);
+            selectedTxIds.forEach(id => {
+                batch.delete(doc(getCollectionRef(COL_TRANSACTIONS), id));
+            });
+            await batch.commit();
+            
+            toggleSelectionMode(false); // Turn off selection mode
+            showMessage(`${selectedTxIds.size} items deleted.`, 'success');
+        }
+
+        // --- NEW: Add Listeners for Bulk Delete ---
+        document.getElementById('select-mode-btn').addEventListener('click', () => toggleSelectionMode());
+        document.getElementById('cancel-bulk-delete').addEventListener('click', () => toggleSelectionMode(false));
+        document.getElementById('confirm-bulk-delete').addEventListener('click', () => {
+            if (selectedTxIds.size > 0) {
+                triggerModal('delete-bulk', selectedTxIds.size);
+            } else {
+                showMessage("ဖျက်ရန် မရွေးချယ်ရသေးပါ", 'error');
+            }
+        });
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('date').value = new Date().toISOString().slice(0, 10);
+            document.getElementById('month-filter').value = new Date().toISOString().slice(0, 7);
+            initFirebase();
+            loadTabOrder(); // Load saved tab order
+            window.toggleSharedMode(false);
+            switchTab('transactions');
+            applyTabVisibility(); // Apply hidden tabs
+            initTabDragAndDrop(); // Enable drag/drop
+        });
+ 
+    </script>
+</body>
+</html>
